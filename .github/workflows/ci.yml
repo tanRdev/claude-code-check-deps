@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.14"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -p 'test*.py' -v
+
+      - name: Smoke-test the hook end to end
+        run: |
+          set -euo pipefail
+          # Blocked package -> exit 2
+          if echo '{"tool_name":"Bash","tool_input":{"command":"npm install moment"}}' | python hooks/check_dependencies.py; then
+            echo "expected blocked install to exit non-zero" >&2; exit 1
+          fi
+          # Allowed package -> exit 0
+          echo '{"tool_name":"Bash","tool_input":{"command":"npm install date-fns"}}' | python hooks/check_dependencies.py
