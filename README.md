@@ -4,7 +4,7 @@
 
 Claude Code PreToolUse hook that blocks prohibited dependencies before they hit your codebase. Intercepts package install commands and file imports to enforce dependency policies defined in `compliance_rules.json`.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/tanRdev/claude-code-check-deps/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/tanRdev/claude-code-check-deps/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/tanRdev/claude-code-check-deps/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/tanRdev/claude-code-check-deps/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
 [Overview](#overview) • [Features](#features) • [Quick Start](#quick-start) • [How It Works](#how-it-works) • [Testing](#testing)
