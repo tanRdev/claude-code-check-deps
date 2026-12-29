@@ -11,6 +11,7 @@ Exit codes:
     2 - Block (violation message on stderr)
 """
 
+import argparse
 import json
 import re
 import shlex
@@ -84,14 +85,45 @@ JS_EXTENSIONS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 # Core logic
 # ---------------------------------------------------------------------------
 
+DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "compliance_rules.json"
+
+
+def read_policy(path: Path) -> dict:
+    """Load a policy without folding an invalid file into an empty policy."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("blocked_packages"), dict):
+        raise ValueError("expected an object containing a blocked_packages object")
+    return data["blocked_packages"]
+
+
 def load_rules() -> dict[str, str]:
-    config_path = Path(__file__).resolve().parent.parent / "compliance_rules.json"
     try:
-        data = json.loads(config_path.read_text())
-        return {k.lower(): v for k, v in data.get("blocked_packages", {}).items()}
-    except (FileNotFoundError, json.JSONDecodeError, AttributeError) as exc:
+        return {k.lower(): v for k, v in read_policy(DEFAULT_CONFIG).items()}
+    except (OSError, ValueError) as exc:
         print(f"check_dependencies: config warning: {exc}", file=sys.stderr)
         return {}
+
+
+def doctor(path: Path) -> int:
+    try:
+        packages = read_policy(path)
+        for name, advice in packages.items():
+            if not name.strip() or not isinstance(advice, str) or not advice.strip():
+                raise ValueError("each package needs a nonempty name and remediation string")
+        if len({name.lower() for name in packages}) != len(packages):
+            raise ValueError("package names must be unique ignoring case")
+    except FileNotFoundError:
+        problem = "missing file"
+    except OSError as exc:
+        problem = f"unreadable file: {exc}"
+    except ValueError as exc:
+        problem = f"malformed policy: {exc}"
+    else:
+        detail = f"{len(packages)} blocked package(s)" if packages else "empty policy; no packages blocked"
+        print(f"{path}: OK ({detail})")
+        return 0
+    print(f"{path}: {problem}", file=sys.stderr)
+    return 1
 
 
 def _normalise_npm(token: str) -> str | None:
@@ -483,4 +515,11 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+        parser.add_argument("--doctor", action="store_true", required=True,
+                            help="validate the policy without reading a hook event")
+        parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG,
+                            help="policy to validate (default: installed policy)")
+        sys.exit(doctor(parser.parse_args().config))
     main()

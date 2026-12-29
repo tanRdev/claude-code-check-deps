@@ -92,6 +92,19 @@ Configure `compliance_rules.json` with packages to block:
 }
 ```
 
+Check the installed policy before reloading, or validate another file explicitly:
+
+```bash
+python3 hooks/check_dependencies.py --doctor
+python3 hooks/check_dependencies.py --doctor --config /path/to/compliance_rules.json
+```
+
+Doctor exits **0** for a valid policy (including `{"blocked_packages": {}}`,
+which intentionally blocks nothing) and **1** for a missing, unreadable, or
+malformed policy. Use nonempty package names and remediation strings; names
+must be unique ignoring case. Doctor does not read stdin or modify any file.
+The normal hook still fails open with a warning if it cannot load the policy.
+
 ### 4. Reload Claude Code
 
 That's it. When blocked packages are detected:

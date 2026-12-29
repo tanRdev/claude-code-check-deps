@@ -33,9 +33,13 @@ jobs:
       - name: Smoke-test the hook end to end
         run: |
           set -euo pipefail
-          # Blocked package -> exit 2
-          if echo '{"tool_name":"Bash","tool_input":{"command":"npm install moment"}}' | python hooks/check_dependencies.py; then
-            echo "expected blocked install to exit non-zero" >&2; exit 1
+          python hooks/check_dependencies.py --doctor
+          # Only an intentional block for the expected package is a passing smoke.
+          status=0
+          diagnostic=$(python hooks/check_dependencies.py 2>&1 >/dev/null <<< '{"tool_name":"Bash","tool_input":{"command":"npm install moment"}}') || status=$?
+          if [[ "$status" != 2 ]] || ! grep -Fxq 'Policy Violation: Blocked dependencies detected' <<< "$diagnostic" || ! grep -Fq '✗ "moment":' <<< "$diagnostic"; then
+            printf 'Expected policy block for moment; got status %s: %s\n' "$status" "$diagnostic" >&2
+            exit 1
           fi
-          # Allowed package -> exit 0
-          echo '{"tool_name":"Bash","tool_input":{"command":"npm install date-fns"}}' | python hooks/check_dependencies.py
+          # An allowed package must exit successfully.
+          python hooks/check_dependencies.py <<< '{"tool_name":"Bash","tool_input":{"command":"npm install date-fns"}}'
